@@ -1,0 +1,504 @@
+:root {
+  --bg: #f4f6f2;
+  --surface: #ffffff;
+  --text: #1b241e;
+  --muted: #66736a;
+  --line: #e2e7e0;
+  --brand: #1f6f4a;
+  --brand-soft: #e3f1e8;
+  --court: #1f6f4a;
+  --court-text: #ffffff;
+  --weekend: #b3412f;
+  --saturday: #2f5fb3;
+  --warn: #a15c00;
+  --warn-soft: #fff3df;
+  --taken-bg: #eef0ed;
+  --taken-text: #9aa39c;
+  --radius: 12px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111613;
+    --surface: #1a211c;
+    --text: #e6ece7;
+    --muted: #93a197;
+    --line: #2a332d;
+    --brand: #5cc28d;
+    --brand-soft: #1f3327;
+    --court: #2e8c5c;
+    --court-text: #ffffff;
+    --weekend: #f08a78;
+    --saturday: #86a9f0;
+    --warn: #f0b25a;
+    --warn-soft: #33281a;
+    --taken-bg: #222a24;
+    --taken-text: #66716a;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--brand);
+}
+
+.app {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 0 16px 40px;
+}
+
+/* 헤더 */
+.top {
+  padding: 24px 0 12px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status-updated.delayed {
+  color: var(--warn);
+}
+
+.status-open b {
+  margin-left: 6px;
+  font-weight: 700;
+}
+
+.status-open.soon {
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* 필터 */
+.filters {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.segment {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  max-width: 360px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--taken-bg);
+}
+
+.segment button {
+  padding: 7px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segment button[aria-checked="true"] {
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+/* 레이아웃: 모바일은 달력 위·목록 아래, 넓은 화면은 좌우 배치 */
+.layout {
+  display: grid;
+  gap: 14px;
+}
+
+@media (min-width: 820px) {
+  .layout {
+    grid-template-columns: 330px 1fr;
+    align-items: start;
+  }
+
+  .side {
+    position: sticky;
+    top: 12px;
+  }
+}
+
+/* 달력 */
+.calendar {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.cal-nav {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cal-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  transition: opacity 0.15s;
+}
+
+.cal-grid.dim {
+  opacity: 0.6;
+}
+
+.cal-week {
+  padding: 4px 0;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.cal-week.sun,
+.cal-day.sun .cal-num {
+  color: var(--weekend);
+}
+
+.cal-week.sat,
+.cal-day.sat .cal-num {
+  color: var(--saturday);
+}
+
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 5px 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cal-day:hover:not(:disabled) {
+  background: var(--brand-soft);
+}
+
+.cal-num {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-count {
+  min-height: 15px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.cal-day.past {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.cal-day.muted {
+  opacity: 0.4;
+}
+
+.cal-day.today .cal-num {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cal-day.in-range {
+  background: var(--brand-soft);
+  border-radius: 0;
+}
+
+.cal-day.edge {
+  background: var(--brand);
+  border-radius: 8px;
+}
+
+.cal-day.edge .cal-num,
+.cal-day.edge .cal-count {
+  color: var(--surface);
+}
+
+.cal-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.range-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.range-summary strong {
+  font-size: 17px;
+}
+
+.range-summary span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.filter-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 3px 0;
+  scrollbar-width: none;
+}
+
+.chip {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.toggles {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.toggles input {
+  accent-color: var(--brand);
+}
+
+/* 날짜 카드 */
+.days {
+  display: grid;
+  gap: 10px;
+  transition: opacity 0.15s;
+}
+
+.days.dim {
+  opacity: 0.6;
+}
+
+.day {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.day-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.day-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.day.weekend .day-head h2 {
+  color: var(--weekend);
+}
+
+.tag {
+  font-size: 12px;
+  color: var(--weekend);
+}
+
+.day-count {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.day-empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.times {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.time-row {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: start;
+  gap: 8px;
+}
+
+.time {
+  padding-top: 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.courts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.court {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--court);
+  color: var(--court-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+a.court:hover {
+  filter: brightness(1.1);
+}
+
+a.court:focus-visible,
+.chip:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.court.taken {
+  background: var(--taken-bg);
+  color: var(--taken-text);
+  font-weight: 500;
+  text-decoration: line-through;
+}
+
+/* 기타 */
+.loading {
+  color: var(--muted);
+  text-align: center;
+  padding: 32px 0;
+}
+
+.error {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 14px;
+}
+
+.error small {
+  opacity: 0.8;
+  word-break: break-all;
+}
+
+.foot {
+  margin-top: 28px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .time-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .time {
+    padding-top: 0;
+  }
+}
