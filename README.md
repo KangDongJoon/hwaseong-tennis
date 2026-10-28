@@ -39,6 +39,47 @@ npm test        # 유틸 함수 테스트
 npm run build   # 타입 검사 + 배포용 빌드 (dist/)
 ```
 
+## Windows 11에서 실행하기
+
+### 1. 도구 설치 (PowerShell, 한 번만)
+
+```powershell
+winget install Git.Git
+winget install Python.Python.3.13
+winget install OpenJS.NodeJS.LTS
+```
+
+설치한 뒤에는 PowerShell 창을 새로 열어야 `git`, `py`, `node` 명령이 인식됩니다.
+
+```powershell
+git config --global core.autocrlf false   # 줄바꿈은 .gitattributes 설정(LF)을 따른다
+git config --global core.quotepath false  # 한글 파일명이 깨져 보이지 않게
+```
+
+### 2. 백엔드
+
+```powershell
+cd backend
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+
+.venv\Scripts\python -m pytest -q
+.venv\Scripts\uvicorn app.main:app --port 8000
+```
+
+- `Activate.ps1`로 가상환경을 활성화할 필요 없이, 위처럼 `.venv\Scripts\python`을 직접 호출하면 됩니다. 활성화하려면 PowerShell 실행 정책 변경이 필요합니다.
+- Windows에는 시간대 데이터가 없어서 `tzdata` 패키지가 필요합니다. `requirements.txt`에 들어 있습니다.
+
+### 3. 프론트엔드
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+- 서버를 끌 때는 각 창에서 `Ctrl+C`를 누릅니다.
+
 ## 백엔드 환경변수
 
 | 이름 | 기본값 | 설명 |
