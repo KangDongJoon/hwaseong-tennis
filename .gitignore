@@ -7,3 +7,8 @@ dist/
 .env
 *.tsbuildinfo
 .DS_Store
+
+# 개인 문서(포트폴리오 정리, 작업 메모, 가이드)는 로컬에만 둔다. 저장소에는 README.md만 올린다.
+CLAUDE.md
+docs/
+loadtest/README.md
