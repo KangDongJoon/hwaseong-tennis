@@ -5,8 +5,9 @@ import httpx
 import pytest
 from sqlalchemy import select
 
+from app import collector
 from app.collector import CollectorError, collect_all, fetch_month, map_status, parse_month
-from app.config import KST
+from app.config import KST, settings
 from app.courts import COURTS
 from app.models import FetchLog, Slot
 
@@ -59,9 +60,20 @@ def test_fetch_month_retries_then_succeeds():
     assert records[0].status == "available"
 
 
-def test_fetch_month_gives_up():
-    with fake_client(lambda r: httpx.Response(500)) as c, pytest.raises(CollectorError):
+def test_fetch_month_gives_up(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(collector.time, "sleep", sleeps.append)
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(500)
+
+    with fake_client(handler) as c, pytest.raises(CollectorError):
         fetch_month(c, 246, 2026, 11)
+    # 시도 사이에만 백오프하고, 마지막 실패 뒤에는 기다리지 않는다.
+    assert len(calls) == settings.max_retries
+    assert sleeps == [settings.request_delay_sec * 2**i for i in range(settings.max_retries - 1)]
 
 
 def test_collect_all_replaces_month_and_logs(session):
@@ -86,3 +98,46 @@ def test_collect_all_replaces_month_and_logs(session):
     assert {(s.date, s.begin) for s in slots} == {(date(2026, 10, 1), "18:00"), (date(2026, 11, 1), "18:00")}
     fails = session.scalars(select(FetchLog).where(FetchLog.ok.is_(False))).all()
     assert {f.court_id for f in fails} == {212}
+
+
+def test_fetch_month_treats_empty_list_as_failure():
+    with fake_client(lambda r: httpx.Response(200, json={"useCntList": []})) as c, pytest.raises(CollectorError):
+        fetch_month(c, 246, 2026, 11)
+
+
+def test_collect_all_keeps_data_on_empty_response(session):
+    session.add(Slot(court_id=246, date=date(2026, 10, 30), begin="20:00", end="22:00",
+                     status="available", fetched_at=datetime(2026, 1, 1)))
+    session.commit()
+    with fake_client(lambda r: httpx.Response(200, json={"useCntList": []})) as c:
+        collect_all(session, c, now=datetime(2026, 10, 20, 12, tzinfo=KST))
+    assert session.scalars(select(Slot).where(Slot.court_id == 246)).one().status == "available"
+
+
+def test_collect_all_fetches_priority_first(session):
+    order, events = [], []
+
+    def handler(request):
+        form = parse_qs(request.content.decode())
+        order.append(int(form["stadiumIdx"][0]))
+        ym = f"{form['searchYear'][0]}-{form['searchMonth'][0]}"
+        return httpx.Response(200, json={"useCntList": [make_item(f"{ym}-01", "18:00", "20:00")]})
+
+    priority = {(230, 2026, 10), (231, 2026, 10)}
+    with fake_client(handler) as c:
+        collect_all(session, c, now=datetime(2026, 10, 20, 12, tzinfo=KST), priority=priority,
+                    on_priority_done=lambda: events.append(len(order)))
+    assert order[:2] == [230, 231]
+    assert sorted(order) == sorted(court.id for court in COURTS)  # 요청 수는 그대로다.
+    assert events == [2]  # 우선 수집 2건이 끝난 직후 한 번 부른다.
+
+
+def test_collect_all_calls_callback_at_end_without_priority(session):
+    events = []
+
+    def ok(request):
+        return httpx.Response(200, json={"useCntList": [make_item("2026-10-01", "18:00", "20:00")]})
+
+    with fake_client(ok) as c:
+        collect_all(session, c, now=datetime(2026, 10, 20, 12, tzinfo=KST), on_priority_done=lambda: events.append(1))
+    assert events == [1]

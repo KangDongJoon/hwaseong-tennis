@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -80,10 +81,16 @@ def fetch_month(client: httpx.Client, court_id: int, year: int, month: int) -> l
         try:
             res = client.post(RESERVE_USE_PATH, data=data)
             res.raise_for_status()
-            return parse_month(res.json())
+            records = parse_month(res.json())
+            if not records:
+                # 점검 중 등으로 빈 목록이 오면 정상 응답처럼 저장하면 안 된다.
+                # 저장하면 그 코트가 화면에서 사라지고, 돌아올 때 빈자리 알림이 한꺼번에 다시 나간다.
+                raise CollectorError("빈 응답: 기존 데이터를 유지합니다")
+            return records
         except (httpx.HTTPError, ValueError) as e:
             last_error = e
-            time.sleep(settings.request_delay_sec * 2**attempt)
+            if attempt < settings.max_retries - 1:  # 마지막 시도 뒤에는 기다릴 필요가 없다.
+                time.sleep(settings.request_delay_sec * 2**attempt)
         except CollectorError:
             raise
     raise CollectorError(f"요청 실패 ({settings.max_retries}회 시도): {last_error!r}")
@@ -105,27 +112,42 @@ def save_month(session: Session, court_id: int, year: int, month: int, records: 
     )
 
 
-def collect_all(session: Session, client: httpx.Client, now: datetime | None = None) -> dict:
+def collect_all(
+    session: Session,
+    client: httpx.Client,
+    now: datetime | None = None,
+    priority: Collection[tuple[int, int, int]] = (),
+    on_priority_done: Callable[[], None] | None = None,
+) -> dict:
+    """priority에 든 (court_id, year, month)를 먼저 수집하고 on_priority_done을 부른다.
+
+    요청 수와 간격은 그대로이고 순서만 바꾼다. 알림이 걸린 코트를 먼저 받아 알림을 빨리 보내기 위해서다.
+    """
     now = now or now_kst()
     fetched_at = now.replace(tzinfo=None)
+    jobs = [(court.id, year, month) for year, month in target_months(now) for court in COURTS]
+    jobs.sort(key=lambda job: job not in priority)  # 안정 정렬이라 그룹 안의 순서는 유지된다.
+    n_priority = sum(job in priority for job in jobs)
     ok = failed = 0
-    first = True
-    for year, month in target_months(now):
-        for court in COURTS:
-            if not first:
-                time.sleep(settings.request_delay_sec)
-            first = False
-            ym = f"{year}-{month:02d}"
-            try:
-                records = fetch_month(client, court.id, year, month)
-                save_month(session, court.id, year, month, records, fetched_at)
-                session.add(FetchLog(court_id=court.id, year_month=ym, ok=True, fetched_at=fetched_at))
-                ok += 1
-            except CollectorError as e:
-                log.warning("수집 실패 court=%s %s: %s", court.id, ym, e)
-                session.add(FetchLog(court_id=court.id, year_month=ym, ok=False, error=str(e), fetched_at=fetched_at))
-                failed += 1
-            session.commit()
+    for i, (court_id, year, month) in enumerate(jobs):
+        if i == n_priority and n_priority and on_priority_done:
+            on_priority_done()
+        if i:
+            time.sleep(settings.request_delay_sec)
+        ym = f"{year}-{month:02d}"
+        try:
+            records = fetch_month(client, court_id, year, month)
+            save_month(session, court_id, year, month, records, fetched_at)
+            session.add(FetchLog(court_id=court_id, year_month=ym, ok=True, fetched_at=fetched_at))
+            ok += 1
+        except CollectorError as e:
+            log.warning("수집 실패 court=%s %s: %s", court_id, ym, e)
+            session.add(FetchLog(court_id=court_id, year_month=ym, ok=False, error=str(e), fetched_at=fetched_at))
+            failed += 1
+        session.commit()
+    # 우선 수집이 없었거나 전부가 우선이었으면 마지막에 부른다.
+    if on_priority_done and n_priority in (0, len(jobs)):
+        on_priority_done()
     return {"ok": ok, "failed": failed, "fetched_at": fetched_at.isoformat()}
 
 

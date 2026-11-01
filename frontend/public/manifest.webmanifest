@@ -1,0 +1,9 @@
+{
+  "name": "화성 테니스 빈코트 (비공식)",
+  "short_name": "테니스 빈코트",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f6f4a",
+  "lang": "ko"
+}

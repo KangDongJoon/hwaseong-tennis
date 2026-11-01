@@ -7,7 +7,7 @@ from app.api import get_session
 from app.config import KST
 from app.main import app
 from app.models import FetchLog, Slot
-from app.scheduler import current_interval, is_due
+from app.scheduler import current_interval, is_due, last_fetch_at
 
 
 @pytest.fixture
@@ -60,10 +60,24 @@ def test_status(client, session):
 def test_collection_interval():
     normal = datetime(2026, 10, 20, 12, tzinfo=KST)
     burst = datetime(2026, 10, 27, 10, 0, tzinfo=KST)
-    assert current_interval(normal) == timedelta(minutes=10)
+    assert current_interval(normal) == timedelta(minutes=5)
     assert current_interval(burst) == timedelta(minutes=3)
     assert is_due(normal, None)
-    assert not is_due(normal, normal - timedelta(minutes=9))
-    assert is_due(normal, normal - timedelta(minutes=10))
-    # 오픈 직전 9:55에 수집했어도 10:00에는 집중 주기(3분)라 바로 다시 수집한다.
-    assert is_due(burst, burst - timedelta(minutes=5))
+    assert not is_due(normal, normal - timedelta(minutes=4))
+    assert is_due(normal, normal - timedelta(minutes=5))
+    # 오픈 직전 9:57에 수집했어도 10:00에는 집중 주기(3분)라 바로 다시 수집한다.
+    assert is_due(burst, burst - timedelta(minutes=3))
+
+
+def test_last_fetch_at_restores_schedule(session):
+    assert last_fetch_at(session) is None
+    session.add_all([
+        FetchLog(court_id=246, year_month="2026-10", ok=True, fetched_at=datetime(2026, 10, 28, 20, 26)),
+        FetchLog(court_id=246, year_month="2026-10", ok=False, fetched_at=datetime(2026, 10, 28, 20, 36)),
+    ])
+    session.commit()
+    restored = last_fetch_at(session)
+    # 실패한 수집도 공식 서버에 요청한 것이므로 주기 계산에 넣는다.
+    assert restored == datetime(2026, 10, 28, 20, 36, tzinfo=KST)
+    # 재시작 직후(3분 뒤)에는 바로 수집하지 않는다.
+    assert not is_due(restored + timedelta(minutes=3), restored)

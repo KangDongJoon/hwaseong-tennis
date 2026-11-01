@@ -1,17 +1,28 @@
-import type { Availability, DateRange, FacilityGroup, Filters, Status } from "./types";
+import type { Alert, AlertInput, Availability, DateRange, FacilityGroup, Filters, Status } from "./types";
 
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-  return res.json() as Promise<T>;
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  if (!res.ok) {
+    const text = await res.text();
+    let detail = text;
+    try {
+      // FastAPI 오류는 {"detail": "..."} 형태다. 검증 오류면 detail이 배열이다.
+      const body = JSON.parse(text);
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // JSON이 아니면 본문을 그대로 쓴다.
+    }
+    throw new Error(detail || `${res.status}`);
+  }
+  return (res.status === 204 ? undefined : res.json()) as Promise<T>;
 }
 
 export function fetchCourts() {
-  return getJson<FacilityGroup[]>("/api/courts");
+  return request<FacilityGroup[]>("/api/courts");
 }
 
 export function fetchStatus() {
-  return getJson<Status>("/api/status");
+  return request<Status>("/api/status");
 }
 
 export function fetchAvailability(range: DateRange, f: Filters, onlyAvailable = f.onlyAvailable) {
@@ -22,5 +33,27 @@ export function fetchAvailability(range: DateRange, f: Filters, onlyAvailable = 
     day_type: f.dayType,
   });
   f.facilities.forEach((name) => params.append("facility", name));
-  return getJson<Availability>(`/api/availability?${params}`);
+  return request<Availability>(`/api/availability?${params}`);
+}
+
+export function fetchPushPublicKey() {
+  return request<{ public_key: string }>("/api/push/public-key");
+}
+
+export function fetchAlerts(tokens: string[]) {
+  const params = new URLSearchParams();
+  tokens.forEach((t) => params.append("token", t));
+  return request<Alert[]>(`/api/alerts?${params}`);
+}
+
+export function createAlert(input: AlertInput) {
+  return request<Alert>("/api/alerts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteAlert(token: string) {
+  return request<void>(`/api/alerts/${encodeURIComponent(token)}`, { method: "DELETE" });
 }

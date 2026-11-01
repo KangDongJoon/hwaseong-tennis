@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchAvailability, fetchCourts, fetchStatus } from "./api";
+import { AlertPanel } from "./components/AlertPanel";
 import { Calendar } from "./components/Calendar";
 import { DayCard } from "./components/DayCard";
 import { FilterBar } from "./components/FilterBar";
@@ -143,6 +144,7 @@ export default function App() {
             onMonthChange={setMonth}
             onSelect={setRange}
           />
+          <AlertPanel facilities={facilities} today={today} range={range} />
         </aside>
 
         <main>
@@ -172,7 +174,7 @@ export default function App() {
       </div>
 
       <footer className="foot">
-        화성특례시 통합예약시스템의 공개 정보를 최대 10분 간격으로 모아 보여주는 비공식 서비스입니다.
+        화성특례시 통합예약시스템의 공개 정보를 최대 5분 간격으로 모아 보여주는 비공식 서비스입니다.
         실제 예약 가능 여부와 예약은{" "}
         <a href="https://yeyak.hscity.go.kr" target="_blank" rel="noopener noreferrer">
           공식 사이트

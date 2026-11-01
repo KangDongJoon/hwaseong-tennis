@@ -3,6 +3,9 @@ uvicorn[standard]==0.34.0
 httpx==0.28.1
 sqlalchemy==2.0.36
 apscheduler==3.11.0
+alembic==1.14.0
+cryptography==50.0.2
+pywebpush==2.5.0
 holidays==0.62
 pytest==8.3.4
 tzdata==2025.2

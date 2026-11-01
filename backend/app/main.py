@@ -25,7 +25,7 @@ app = FastAPI(title="화성 테니스코트 잔여현황 (비공식)", lifespan=
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 app.include_router(router)

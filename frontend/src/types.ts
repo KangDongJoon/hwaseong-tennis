@@ -51,3 +51,25 @@ export interface DateRange {
   from: string; // YYYY-MM-DD
   to: string;
 }
+
+/** 브라우저 PushSubscription.toJSON()과 같은 모양. */
+export interface PushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+export interface AlertInput {
+  subscription: PushSubscriptionInput;
+  date_from: string;
+  date_to: string;
+  facilities: string[]; // 비어 있으면 전체
+  day_type: DayType;
+  time_from: string | null; // 슬롯 시작 시각 범위 "HH:MM" (양 끝 포함)
+  time_to: string | null;
+}
+
+export interface Alert extends Omit<AlertInput, "subscription"> {
+  token: string;
+  label: string; // 서버가 만든 조건 요약
+  created_at: string;
+}

@@ -1,6 +1,6 @@
 import type { DayType, Filters } from "../types";
 
-const DAY_TYPES: { value: DayType; label: string; hint: string }[] = [
+export const DAY_TYPES: { value: DayType; label: string; hint: string }[] = [
   { value: "all", label: "전체", hint: "평일 저녁 + 주말·공휴일 전체" },
   { value: "weekday", label: "평일저녁", hint: "평일 18–22시" },
   { value: "weekend", label: "주말", hint: "주말·공휴일 전체 시간" },

@@ -160,6 +160,9 @@ h1 {
   .side {
     position: sticky;
     top: 12px;
+    /* 알림 패널까지 길어지면 사이드바 안에서 스크롤한다. */
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
   }
 }
 
@@ -460,6 +463,126 @@ a.court:focus-visible,
   color: var(--taken-text);
   font-weight: 500;
   text-decoration: line-through;
+}
+
+/* 빈자리 알림 */
+.side {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.alert-panel {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.alert-panel h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.alert-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.alert-form {
+  display: grid;
+  gap: 10px;
+}
+
+.alert-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.alert-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.alert-form input,
+.alert-form select {
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.alert-form small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.filter-row.wrap {
+  flex-wrap: wrap;
+}
+
+.alert-submit {
+  padding: 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.alert-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.alert-msg {
+  margin: 0;
+  font-size: 13px;
+  color: var(--warn);
+}
+
+.alert-msg.ok {
+  color: var(--brand);
+}
+
+.alert-list {
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.alert-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.alert-list button {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
 }
 
 /* 기타 */
