@@ -1,0 +1,16 @@
+"""운영 서버용 비밀 키를 만들어 환경변수 파일 형식으로 출력한다.
+
+한 번 정하면 바꾸지 않는다. ALERT_SECRET_KEY가 바뀌면 저장된 구독 정보를 복호화할 수 없고,
+VAPID_PRIVATE_KEY가 바뀌면 브라우저의 기존 구독이 모두 무효가 된다.
+"""
+
+import base64
+
+from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives.asymmetric import ec
+
+raw = ec.generate_private_key(ec.SECP256R1()).private_numbers().private_value.to_bytes(32, "big")
+print(f"ALERT_SECRET_KEY={Fernet.generate_key().decode()}")
+print(f"VAPID_PRIVATE_KEY={base64.urlsafe_b64encode(raw).rstrip(b'=').decode()}")
+print("# 푸시 서버가 문제가 있을 때 연락할 운영자 주소. 실제 이메일로 바꾼다.")
+print("VAPID_SUBJECT=mailto:you@example.com")

@@ -1,0 +1,19 @@
+# 백엔드(API + 수집 스케줄러 + 알림)를 서버가 켜질 때 자동으로 띄우고, 죽으면 다시 띄운다.
+# 스케줄러·요청 제한이 메모리에 있으므로 워커는 1개만 쓴다. --reload는 쓰지 않는다(재시작 중 수집이 끊긴다).
+
+[Unit]
+Description=hwaseong-tennis backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/srv/hwaseong-tennis/backend
+EnvironmentFile=/etc/hwaseong-tennis.env
+# Caddy(127.0.0.1)가 넘겨준 X-Forwarded-For를 믿어야 요청 제한이 실제 사용자 IP로 걸린다.
+ExecStart=/srv/hwaseong-tennis/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
