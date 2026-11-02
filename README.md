@@ -30,6 +30,8 @@ python3 -m venv .venv
 | `POST /api/alerts` | 빈자리 알림 등록. 본문: `subscription`(브라우저 `PushSubscription.toJSON()`, 알려진 푸시 서비스만), `date_from`, `date_to`, `facilities`, `day_type`, `time_from`, `time_to`. 관리용 `token`을 돌려줌. IP당 10분에 10번 |
 | `GET /api/alerts?token=` | 토큰으로 내 알림 조회 (구독 정보는 응답에 없음) |
 | `DELETE /api/alerts/{token}` | 알림 삭제 |
+| `POST /api/visits` | 방문 기록(화면을 열 때 한 번). 오늘·누적 방문자를 돌려줌. 원래 IP는 저장하지 않음 |
+| `GET /api/admin/stats?days=30` | 운영자 통계(날짜별 방문자·조회수, 알림 수). `X-Admin-Token` 헤더 필요 |
 
 API 문서: http://localhost:8000/docs
 
@@ -95,6 +97,8 @@ npm run dev
 | `VAPID_PRIVATE_KEY` | 없음 → `data/vapid_private.pem` 자동 생성 | 웹 푸시 서명 키(base64url). 운영에서는 꼭 지정 |
 | `VAPID_SUBJECT` | `mailto:admin@example.com` | 푸시 서버에 알리는 운영자 연락처. 운영에서는 실제 주소로 지정 |
 | `PUSH_TTL_SEC` | `1800` | 기기가 꺼져 있을 때 푸시 서버가 알림을 보관하는 시간(초) |
+| `ADMIN_TOKEN` | 없음 → 통계 API 닫힘 | 운영자 통계 API 토큰 |
+| `RENOTIFY_MIN` | `30` | 계속 비어 있는 자리를 다시 알리는 간격(분). 새 빈자리는 바로 알린다 |
 | `NOTIFY_TIMEOUT_SEC` | `5` | 푸시 발송 타임아웃(초) |
 | `SCHEDULER_ENABLED` | `true` | `false`면 자동 수집 끔 |
 | `FETCH_INTERVAL_MIN` / `BURST_INTERVAL_MIN` | `5` / `3` | 수집 주기(분) |

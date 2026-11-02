@@ -1,10 +1,11 @@
+import hmac
 import threading
 import time
 from collections import deque
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -12,12 +13,13 @@ from sqlalchemy.orm import Session
 from app.alerts import AlertError, Condition, Sender, create_alert
 from app.push import Subscription, public_key, send_webpush
 from app.availability import query_availability
-from app.config import KST, now_kst
+from app.config import KST, now_kst, settings
 from app.courts import COURTS, FACILITIES
 from app.db import SessionLocal
 from app.models import Alert, FetchLog
 from app.schedule import next_open_time
 from app.scheduler import current_interval, state
+from app.visits import daily_stats, record_visit, summary
 
 MAX_RANGE_DAYS = 62
 
@@ -199,3 +201,37 @@ def delete_alert(token: str, session: SessionDep):
         raise HTTPException(404, "알림을 찾을 수 없습니다")
     session.delete(alert)
     session.commit()
+
+
+@router.post("/visits")
+def post_visit(request: Request, session: SessionDep):
+    """화면을 처음 열 때 한 번 부른다(1분마다 하는 새로고침에서는 부르지 않는다). 오늘·누적 방문자를 돌려준다."""
+    # 배포 시 리버스 프록시 뒤라면 uvicorn --proxy-headers로 실제 IP가 들어오게 해야 한다.
+    record_visit(session, request.client.host if request.client else "unknown", request.headers.get("user-agent", ""))
+    return summary(session, now_kst().date())
+
+
+def get_admin_token() -> str:
+    return settings.admin_token
+
+
+@router.get("/admin/stats")
+def admin_stats(
+    session: SessionDep,
+    admin_token: Annotated[str, Depends(get_admin_token)],
+    x_admin_token: Annotated[str | None, Header()] = None,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+):
+    """운영자용 날짜별 방문 통계. X-Admin-Token 헤더가 ADMIN_TOKEN과 같아야 한다."""
+    if not admin_token:
+        raise HTTPException(404, "Not Found")  # 토큰을 정하지 않은 서버에서는 API가 없는 것처럼 둔다.
+    if not x_admin_token or not hmac.compare_digest(x_admin_token, admin_token):
+        raise HTTPException(403, "토큰이 올바르지 않습니다")
+    today = now_kst().date()
+    return {
+        "date": today.isoformat(),
+        **summary(session, today),  # today(오늘 방문자), total(누적)
+        "active_alerts": session.scalar(select(func.count()).select_from(Alert)),
+        "alert_devices": session.scalar(select(func.count(func.distinct(Alert.endpoint_hash)))),
+        "days": daily_stats(session, today, days),
+    }

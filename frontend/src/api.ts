@@ -1,4 +1,4 @@
-import type { Alert, AlertInput, Availability, DateRange, FacilityGroup, Filters, Status } from "./types";
+import type { Alert, AlertInput, Availability, DateRange, FacilityGroup, Filters, Status, VisitSummary } from "./types";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -34,6 +34,11 @@ export function fetchAvailability(range: DateRange, f: Filters, onlyAvailable = 
   });
   f.facilities.forEach((name) => params.append("facility", name));
   return request<Availability>(`/api/availability?${params}`);
+}
+
+/** 화면을 처음 열 때 한 번 부른다. 서버가 하루 단위로 같은 방문자를 한 번만 센다. */
+export function recordVisit() {
+  return request<VisitSummary>("/api/visits", { method: "POST" });
 }
 
 export function fetchPushPublicKey() {

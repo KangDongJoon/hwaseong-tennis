@@ -615,6 +615,10 @@ a.court:focus-visible,
   text-align: center;
 }
 
+.foot .visits {
+  margin: 6px 0 0;
+}
+
 @media (max-width: 480px) {
   .time-row {
     grid-template-columns: 1fr;

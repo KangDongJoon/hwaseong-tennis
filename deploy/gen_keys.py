@@ -5,6 +5,7 @@ VAPID_PRIVATE_KEY가 바뀌면 브라우저의 기존 구독이 모두 무효가
 """
 
 import base64
+import secrets
 
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -12,5 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 raw = ec.generate_private_key(ec.SECP256R1()).private_numbers().private_value.to_bytes(32, "big")
 print(f"ALERT_SECRET_KEY={Fernet.generate_key().decode()}")
 print(f"VAPID_PRIVATE_KEY={base64.urlsafe_b64encode(raw).rstrip(b'=').decode()}")
+print("# 운영자 통계 API(/api/admin/stats)의 X-Admin-Token 헤더 값")
+print(f"ADMIN_TOKEN={secrets.token_urlsafe(24)}")
 print("# 푸시 서버가 문제가 있을 때 연락할 운영자 주소. 실제 이메일로 바꾼다.")
 print("VAPID_SUBJECT=mailto:you@example.com")

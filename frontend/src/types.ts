@@ -73,3 +73,8 @@ export interface Alert extends Omit<AlertInput, "subscription"> {
   label: string; // 서버가 만든 조건 요약
   created_at: string;
 }
+
+export interface VisitSummary {
+  today: number; // 오늘 고유 방문자
+  total: number; // 날마다 센 고유 방문자의 합
+}

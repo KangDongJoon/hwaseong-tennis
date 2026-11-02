@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchAvailability, fetchCourts, fetchStatus } from "./api";
+import { fetchAvailability, fetchCourts, fetchStatus, recordVisit } from "./api";
 import { AlertPanel } from "./components/AlertPanel";
 import { Calendar } from "./components/Calendar";
 import { DayCard } from "./components/DayCard";
 import { FilterBar } from "./components/FilterBar";
 import { StatusBar } from "./components/StatusBar";
 import { addDays, addMonths, dateLabel, monthEnd, shortDate, todayKst } from "./format";
-import type { Availability, DateRange, Day, Filters, Status } from "./types";
+import type { Availability, DateRange, Day, Filters, Status, VisitSummary } from "./types";
 
 const STORAGE_KEY = "hwaseong-tennis:filters";
 const REFRESH_MS = 60_000;
@@ -62,10 +62,15 @@ export default function App() {
   const [facilities, setFacilities] = useState<string[]>([]);
   const [status, setStatus] = useState<Status | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const [visits, setVisits] = useState<VisitSummary | null>(null);
 
   useEffect(() => {
     fetchCourts()
       .then((groups) => setFacilities(groups.map((g) => g.facility)))
+      .catch(() => {});
+    // 방문은 화면을 열 때 한 번만 센다. 1분마다 하는 새로고침에는 넣지 않는다.
+    recordVisit()
+      .then(setVisits)
       .catch(() => {});
   }, []);
 
@@ -180,6 +185,11 @@ export default function App() {
           공식 사이트
         </a>
         에서 확인하세요.
+        {visits && (
+          <p className="visits">
+            오늘 방문자 {visits.today.toLocaleString()}명 · 누적 {visits.total.toLocaleString()}명
+          </p>
+        )}
       </footer>
     </div>
   );
