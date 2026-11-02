@@ -178,6 +178,48 @@ def test_check_notifies_only_new_matching_slots(session):
     assert len(sender.sent) == 3
 
 
+def test_check_reminds_still_empty_slots_every_interval(session):
+    alert = make_alert(session, cond(facilities=["왕배산"]))
+    add_slot(session, 230, SAT, "08:00")
+    sender = FakeSender()
+    after = lambda minutes: NOW + timedelta(minutes=minutes)
+
+    check_alerts(session, sender, NOW)
+    assert sender.sent[0][1].title == "🎾 빈 코트 1건"
+    check_alerts(session, sender, after(25))  # 아직 30분이 안 지났다.
+    assert len(sender.sent) == 1
+
+    check_alerts(session, sender, after(30))
+    assert sender.sent[1][1].title == "🎾 아직 비어 있는 코트 1건"
+    check_alerts(session, sender, after(40))
+    assert len(sender.sent) == 2
+
+    # 새 자리는 간격과 관계없이 바로, 새 자리만 보낸다. 재알림 시계도 여기서 다시 시작한다.
+    add_slot(session, 231, SAT, "10:00")
+    check_alerts(session, sender, after(45))
+    assert sender.sent[2][1].title == "🎾 빈 코트 1건" and "왕배산 2번" in sender.text(2)
+    check_alerts(session, sender, after(70))
+    assert len(sender.sent) == 3
+    check_alerts(session, sender, after(75))
+    assert sender.sent[3][1].title == "🎾 아직 비어 있는 코트 2건"
+
+    # 모든 알림에 이 알림의 토큰이 실려 '이 알림 끄기' 버튼이 쓸 수 있다.
+    assert {notice.token for _, notice in sender.sent} == {alert.token}
+
+
+def test_check_no_reminder_when_nothing_empty(session):
+    make_alert(session)
+    sender = FakeSender()
+    check_alerts(session, sender, NOW + timedelta(hours=2))
+    assert sender.sent == []
+
+
+def test_create_confirmation_carries_token(session):
+    sender = FakeSender()
+    alert = create_alert(session, SUB, cond(), sender, NOW)
+    assert sender.sent[0][1].token == alert.token
+
+
 def test_check_range_day_type_and_time(session):
     # 화~일 중 주말만, 10~14시 시작만
     make_alert(session, cond(TUE, SUN, day_type="weekend", time_from="10:00", time_to="14:00"))
@@ -281,6 +323,8 @@ def test_send_webpush_maps_status(monkeypatch):
     assert info == SUB_JSON
     assert kw["ttl"] == 1800 and kw["headers"]["Urgency"] == "high"
     assert '"url": "/x"' in kw["data"]
+    send_webpush(SUB, Notice("제목", "본문", "/x", "tok123"))
+    assert '"token": "tok123"' in calls[1][1]["data"]
 
     for status in (404, 410):
         monkeypatch.setattr(push, "webpush", fake_webpush(status))

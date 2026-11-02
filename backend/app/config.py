@@ -48,6 +48,11 @@ class Settings:
     vapid_subject: str = os.getenv("VAPID_SUBJECT", "mailto:admin@example.com")
     # 기기가 꺼져 있을 때 푸시 서버가 보관하는 시간. 빈자리는 금방 사라지므로 지난 알림은 버리게 한다.
     push_ttl_sec: int = int(os.getenv("PUSH_TTL_SEC", "1800"))
+    # 계속 비어 있는 자리를 다시 알리는 간격(분). 새로 빈 자리는 이와 관계없이 바로 알린다.
+    renotify_min: int = int(os.getenv("RENOTIFY_MIN", "30"))
+
+    # 운영자 통계 API(/api/admin/stats)용 토큰. 비어 있으면 그 API를 닫는다.
+    admin_token: str = os.getenv("ADMIN_TOKEN", "")
 
 
 settings = Settings()

@@ -56,6 +56,7 @@ class Notice:
     title: str
     body: str
     url: str = "/"  # 알림을 누르면 열 주소
+    token: str | None = None  # 알림의 '이 알림 끄기' 버튼이 삭제할 알림의 관리 토큰
 
 
 def is_push_endpoint(endpoint: str) -> bool:
@@ -93,7 +94,8 @@ def send_webpush(sub: Subscription, notice: Notice) -> None:
     try:
         webpush(
             {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-            data=json.dumps({"title": notice.title, "body": notice.body, "url": notice.url}, ensure_ascii=False),
+            data=json.dumps({"title": notice.title, "body": notice.body, "url": notice.url, "token": notice.token},
+                            ensure_ascii=False),
             vapid_private_key=vapid(),
             vapid_claims={"sub": settings.vapid_subject},  # webpush가 aud·exp를 채워 넣으므로 매번 새로 만든다.
             ttl=settings.push_ttl_sec,

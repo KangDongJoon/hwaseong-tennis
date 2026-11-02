@@ -12,7 +12,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.availability import WEEKDAYS_KO, query_availability
-from app.config import now_kst
+from app.config import now_kst, settings
 from app.courts import COURTS, FACILITIES
 from app.models import Alert
 from app.push import Notice, NotifyError, Subscription, SubscriptionGone, is_valid, send_webpush
@@ -129,13 +129,14 @@ def create_alert(
         raise AlertError("등록된 알림이 너무 많아 잠시 새 알림을 받을 수 없습니다")
 
     # 등록 확인 알림이 실제로 가야 저장한다. 구독이 동작하는지 바로 알 수 있다.
+    token = secrets.token_urlsafe(16)
     try:
-        send(sub, Notice("🎾 알림 등록", f"{cond.label()}\n빈 코트가 생기면 이 기기로 알려 드립니다."))
+        send(sub, Notice("🎾 알림 등록", f"{cond.label()}\n빈 코트가 생기면 이 기기로 알려 드립니다.", token=token))
     except NotifyError as e:
         raise AlertError(f"이 기기로 알림을 보내지 못했습니다: {e}") from e
 
     alert = Alert(
-        token=secrets.token_urlsafe(16),
+        token=token,
         subscription_enc=encrypt(sub.to_json()),
         endpoint_hash=hashed,
         date_from=cond.date_from,
@@ -170,25 +171,35 @@ def matching_slots(session: Session, alert: Alert, now: datetime) -> list[dict]:
     return [{**s, "date": d["date"]} for d in days for s in d["slots"] if cond.matches_time(s["begin"])]
 
 
-def make_notice(slots: list[dict]) -> Notice:
+def make_notice(slots: list[dict], token: str, reminder: bool = False) -> Notice:
     lines = [f"{day_label(date.fromisoformat(s['date']))} {s['begin']}–{s['end']} {s['facility']} {s['court_no']}번"
              for s in slots[:MAX_LINES]]
     if len(slots) > MAX_LINES:
         lines.append(f"외 {len(slots) - MAX_LINES}건")
     # 한 자리면 그 코트의 공식 예약 페이지로, 여러 자리면 우리 사이트 목록으로 연다.
     url = slots[0]["reserve_url"] if len(slots) == 1 else "/"
-    return Notice(f"🎾 빈 코트 {len(slots)}건", "\n".join(lines), url)
+    title = f"🎾 아직 비어 있는 코트 {len(slots)}건" if reminder else f"🎾 빈 코트 {len(slots)}건"
+    # 토큰은 알림의 '이 알림 끄기' 버튼이 삭제 API를 부를 때 쓴다. 이미 이 브라우저가 가진 값이다.
+    return Notice(title, "\n".join(lines), url, token)
 
 
 def check_alert(session: Session, alert: Alert, send: Sender, now: datetime) -> str | None:
-    """알림 하나를 확인한다. 결과는 sent / failed / removed / None(보낼 것 없음). 커밋은 호출하는 쪽에서 한다."""
+    """알림 하나를 확인한다. 결과는 sent / failed / removed / None(보낼 것 없음). 커밋은 호출하는 쪽에서 한다.
+
+    새로 빈 자리는 바로 알린다. 계속 비어 있는 자리는 마지막 발송 뒤 renotify_min이 지나면 다시 알린다.
+    """
     slots = matching_slots(session, alert, now)
     notified = set(alert.notified.split(",")) if alert.notified else set()
     new = [s for s in slots if slot_key(s) not in notified]
+    now_naive = now.replace(tzinfo=None)
+    remind_due = (alert.last_notified_at is None
+                  or now_naive - alert.last_notified_at >= timedelta(minutes=settings.renotify_min))
+    to_send = new or (slots if remind_due else [])
     result = None
-    if new:
+    if to_send:
         try:
-            send(Subscription.from_json(decrypt(alert.subscription_enc)), make_notice(new))
+            send(Subscription.from_json(decrypt(alert.subscription_enc)),
+                 make_notice(to_send, alert.token, reminder=not new))
         except (SubscriptionGone, InvalidToken) as e:
             # 구독이 만료됐거나(알림 끔·사이트 데이터 삭제), 암호화 키가 바뀌어 복원할 수 없으면 다시 보내도 소용없다.
             log.info("알림 삭제 id=%s: %r", alert.id, e)
@@ -198,6 +209,7 @@ def check_alert(session: Session, alert: Alert, send: Sender, now: datetime) -> 
             # 기록을 바꾸지 않으므로 다음 수집 때 다시 보낸다.
             log.warning("알림 전송 실패 id=%s: %s", alert.id, e)
             return "failed"
+        alert.last_notified_at = now_naive
         result = "sent"
     # 지금 비어 있는 슬롯만 기억한다. 예약됐다가 다시 비면 또 알린다.
     alert.notified = ",".join(sorted(slot_key(s) for s in slots))
