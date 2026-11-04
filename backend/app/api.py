@@ -6,14 +6,16 @@ from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.alerts import AlertError, Condition, Sender, create_alert
 from app.push import Subscription, public_key, send_webpush
 from app.availability import query_availability
+from app.chat import Llm, answer
 from app.config import KST, now_kst, settings
+from app.llm import ask_llm
 from app.courts import COURTS, FACILITIES
 from app.db import SessionLocal
 from app.models import Alert, FetchLog
@@ -123,6 +125,8 @@ class RateLimiter:
 
 # 등록은 확인 알림을 푸시 서버로 보내므로, 남용되면 서버가 푸시 서버에 차단될 수 있다.
 alert_limiter = RateLimiter(limit=10, window_sec=600)
+# 챗봇은 LLM(CPU)을 쓸 수 있어 비싸다. 사람이 묻는 속도면 충분하다.
+chat_limiter = RateLimiter(limit=20, window_sec=300)
 
 
 class SubscriptionKeys(BaseModel):
@@ -235,3 +239,20 @@ def admin_stats(
         "alert_devices": session.scalar(select(func.count(func.distinct(Alert.endpoint_hash)))),
         "days": daily_stats(session, today, days),
     }
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=200)
+
+
+def get_llm() -> Llm | None:
+    return ask_llm if settings.llm_url else None
+
+
+@router.post("/chat")
+def post_chat(body: ChatIn, request: Request, session: SessionDep,
+              llm: Annotated[Llm | None, Depends(get_llm)]):
+    """문장으로 빈 코트를 찾는다. 입력 문장은 저장하지 않는다."""
+    if not chat_limiter.allow(request.client.host if request.client else "unknown"):
+        raise HTTPException(429, "질문이 너무 많습니다. 잠시 후 다시 시도해 주세요")
+    return answer(session, body.message, llm)

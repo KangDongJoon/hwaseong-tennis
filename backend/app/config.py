@@ -54,5 +54,10 @@ class Settings:
     # 운영자 통계 API(/api/admin/stats)용 토큰. 비어 있으면 그 API를 닫는다.
     admin_token: str = os.getenv("ADMIN_TOKEN", "")
 
+    # 챗봇: 규칙 해석기가 알아듣지 못한 문장을 넘길 같은 서버의 Ollama 주소. 비어 있으면 LLM을 쓰지 않는다.
+    llm_url: str = os.getenv("OLLAMA_URL", "")
+    llm_model: str = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+    llm_timeout_sec: float = float(os.getenv("LLM_TIMEOUT_SEC", "20"))
+
 
 settings = Settings()

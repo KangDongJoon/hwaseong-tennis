@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchAvailability, fetchCourts, fetchStatus, recordVisit } from "./api";
 import { AlertPanel } from "./components/AlertPanel";
+import { ChatPanel } from "./components/ChatPanel";
 import { Calendar } from "./components/Calendar";
 import { DayCard } from "./components/DayCard";
 import { FilterBar } from "./components/FilterBar";
 import { StatusBar } from "./components/StatusBar";
 import { addDays, addMonths, dateLabel, monthEnd, shortDate, todayKst } from "./format";
-import type { Availability, DateRange, Day, Filters, Status, VisitSummary } from "./types";
+import type { Availability, ChatCondition, DateRange, Day, Filters, Status, VisitSummary } from "./types";
 
 const STORAGE_KEY = "hwaseong-tennis:filters";
 const REFRESH_MS = 60_000;
@@ -63,6 +64,11 @@ export default function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [visits, setVisits] = useState<VisitSummary | null>(null);
+  const [alertPreset, setAlertPreset] = useState<{ condition: ChatCondition; seq: number } | null>(null);
+  const presetAlert = useCallback(
+    (condition: ChatCondition) => setAlertPreset((cur) => ({ condition, seq: (cur?.seq ?? 0) + 1 })),
+    [],
+  );
 
   useEffect(() => {
     fetchCourts()
@@ -134,6 +140,8 @@ export default function App() {
         <StatusBar status={status} now={now} />
       </header>
 
+      <ChatPanel onAlert={presetAlert} />
+
       <FilterBar filters={filters} facilities={facilities} onChange={setFilters} />
 
       <div className="layout">
@@ -149,7 +157,7 @@ export default function App() {
             onMonthChange={setMonth}
             onSelect={setRange}
           />
-          <AlertPanel facilities={facilities} today={today} range={range} />
+          <AlertPanel facilities={facilities} today={today} range={range} preset={alertPreset} />
         </aside>
 
         <main>

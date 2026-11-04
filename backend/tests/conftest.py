@@ -28,9 +28,10 @@ def no_sleep(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def reset_rate_limit():
-    from app.api import alert_limiter
+    from app.api import alert_limiter, chat_limiter
 
     alert_limiter.reset()
+    chat_limiter.reset()
 
 
 def make_item(sor_date, begin, end, status=None, pay=None):

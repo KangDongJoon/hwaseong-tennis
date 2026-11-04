@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createAlert, deleteAlert, fetchAlerts } from "../api";
 import { addDays } from "../format";
 import { pushSupport, subscribePush } from "../push";
-import type { Alert, DateRange, DayType } from "../types";
+import type { Alert, ChatCondition, DateRange, DayType } from "../types";
 import { DAY_TYPES } from "./FilterBar";
 
 const TOKENS_KEY = "hwaseong-tennis:alert-tokens";
@@ -47,9 +47,10 @@ interface Props {
   facilities: string[];
   today: string;
   range: DateRange; // 달력에서 고른 기간을 알림 기간의 기본값으로 쓴다.
+  preset: { condition: ChatCondition; seq: number } | null; // 챗봇의 '알림 받기'. seq로 같은 조건도 다시 반영한다.
 }
 
-export function AlertPanel({ facilities, today, range }: Props) {
+export function AlertPanel({ facilities, today, range, preset }: Props) {
   const [tokens, setTokens] = useState<string[]>(loadTokens);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [support, setSupport] = useState(pushSupport);
@@ -61,6 +62,22 @@ export function AlertPanel({ facilities, today, range }: Props) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const panelRef = useRef<HTMLElement>(null);
+
+  // 챗봇이 찾은 조건을 채우고 패널로 이동한다. 등록은 사용자가 조건을 보고 직접 누른다.
+  useEffect(() => {
+    if (!preset) return;
+    const c = preset.condition;
+    setDateFrom(c.date_from);
+    setDateTo(c.date_to);
+    setDayType(c.day_type);
+    setTimeFrom(c.time_from ?? "");
+    setTimeTo(c.time_to ?? "");
+    setSelected(c.facilities);
+    setMessage({ ok: true, text: `챗봇 조건을 채웠습니다: ${c.label}. 확인 후 '이 기기로 알림 받기'를 눌러 주세요.` });
+    panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [preset]);
 
   // 달력에서 다른 기간을 고르면 알림 기간도 따라간다.
   useEffect(() => {
@@ -124,7 +141,7 @@ export function AlertPanel({ facilities, today, range }: Props) {
   };
 
   return (
-    <section className="alert-panel">
+    <section className="alert-panel" ref={panelRef}>
       <h2>빈자리 알림</h2>
       <p className="alert-hint">
         조건에 맞는 빈 코트가 생기면 이 기기로 알림을 보내 드립니다. 기본 시간대 규칙(평일 18시 이후, 주말·공휴일

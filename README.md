@@ -1,7 +1,7 @@
 # 화성 테니스코트 잔여현황 (비공식)
 
 화성특례시 통합예약시스템의 테니스코트 예약 현황을 모아 보여주는 비공식 조회 서비스입니다.
-원하는 조건에 빈자리가 생기면 웹 푸시로 휴대폰·PC에 알려 줍니다. 예약은 공식 사이트(https://yeyak.hscity.go.kr)에서 직접 진행합니다.
+원하는 조건에 빈자리가 생기면 웹 푸시로 휴대폰·PC에 알려 줍니다. "이번 주말 저녁 왕배산"처럼 문장으로 물어봐도 빈 코트를 찾아 줍니다. 예약은 공식 사이트(https://yeyak.hscity.go.kr)에서 직접 진행합니다.
 
 ## 백엔드
 
@@ -20,6 +20,8 @@ python3 -m venv .venv
 - 알림 푸시 구독 정보는 암호화해서 저장합니다. 키를 `ALERT_SECRET_KEY`로 주지 않으면 `data/secret.key`를 만들어 씁니다. 이 파일을 잃으면 기존 알림을 복호화할 수 없습니다(그 알림은 자동 삭제됩니다).
 - 웹 푸시 서명용 VAPID 키를 `VAPID_PRIVATE_KEY`로 주지 않으면 `data/vapid_private.pem`을 만들어 씁니다. 이 키가 바뀌면 기존 구독은 모두 못 쓰게 됩니다.
 - 웹 푸시는 HTTPS에서만 동작합니다. 개발 중에는 `localhost`가 예외라서 http로도 확인할 수 있습니다.
+- 챗봇은 규칙 해석기(`app/chat_rules.py`)로 먼저 해석하고, 알아듣지 못한 문장만 같은 서버의 LLM(Ollama)에 넘깁니다. 어느 쪽 결과든 알림 등록과 같은 검증을 거친 뒤 조회합니다. `OLLAMA_URL`이 없으면 규칙 해석기만 씁니다. 입력 문장은 저장하지 않고 서버 밖으로 보내지 않습니다.
+- 해석 정확도 평가: `.venv/bin/python -m scripts.eval_chat` (규칙과 LLM을 같은 문장 22개로 비교. LLM은 `OLLAMA_URL`이 있을 때만)
 
 | API | 설명 |
 |---|---|
@@ -30,6 +32,7 @@ python3 -m venv .venv
 | `POST /api/alerts` | 빈자리 알림 등록. 본문: `subscription`(브라우저 `PushSubscription.toJSON()`, 알려진 푸시 서비스만), `date_from`, `date_to`, `facilities`, `day_type`, `time_from`, `time_to`. 관리용 `token`을 돌려줌. IP당 10분에 10번 |
 | `GET /api/alerts?token=` | 토큰으로 내 알림 조회 (구독 정보는 응답에 없음) |
 | `DELETE /api/alerts/{token}` | 알림 삭제 |
+| `POST /api/chat` | 문장으로 빈 코트 찾기. 본문: `{"message": "이번 주말 저녁 왕배산"}`(최대 200자). 해석한 조건·빈 코트(최대 30건)·안내를 돌려줌. IP당 5분에 20번 |
 | `POST /api/visits` | 방문 기록(화면을 열 때 한 번). 오늘·누적 방문자를 돌려줌. 원래 IP는 저장하지 않음 |
 | `GET /api/admin/stats?days=30` | 운영자 통계(날짜별 방문자·조회수, 알림 수). `X-Admin-Token` 헤더 필요 |
 
@@ -100,6 +103,8 @@ npm run dev
 | `ADMIN_TOKEN` | 없음 → 통계 API 닫힘 | 운영자 통계 API 토큰 |
 | `RENOTIFY_MIN` | `30` | 계속 비어 있는 자리를 다시 알리는 간격(분). 새 빈자리는 바로 알린다 |
 | `NOTIFY_TIMEOUT_SEC` | `5` | 푸시 발송 타임아웃(초) |
+| `OLLAMA_URL` | 없음 → LLM 안 씀 | 챗봇이 규칙으로 못 알아들은 문장을 넘길 Ollama 주소 (예: `http://127.0.0.1:11434`) |
+| `OLLAMA_MODEL` / `LLM_TIMEOUT_SEC` | `qwen2.5:3b` / `20` | 챗봇 LLM 모델과 응답 제한 시간(초) |
 | `SCHEDULER_ENABLED` | `true` | `false`면 자동 수집 끔 |
 | `FETCH_INTERVAL_MIN` / `BURST_INTERVAL_MIN` | `5` / `3` | 수집 주기(분) |
 | `OPEN_DAY` / `OPEN_HOUR` | `27` / `10` | 다음 달 예약 오픈 일·시 |

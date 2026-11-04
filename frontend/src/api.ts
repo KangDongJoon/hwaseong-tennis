@@ -1,4 +1,4 @@
-import type { Alert, AlertInput, Availability, DateRange, FacilityGroup, Filters, Status, VisitSummary } from "./types";
+import type { Alert, AlertInput, Availability, ChatAnswer, DateRange, FacilityGroup, Filters, Status, VisitSummary } from "./types";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -61,4 +61,12 @@ export function createAlert(input: AlertInput) {
 
 export function deleteAlert(token: string) {
   return request<void>(`/api/alerts/${encodeURIComponent(token)}`, { method: "DELETE" });
+}
+
+export function askChat(message: string) {
+  return request<ChatAnswer>("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
 }

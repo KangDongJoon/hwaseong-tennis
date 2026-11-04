@@ -78,3 +78,30 @@ export interface VisitSummary {
   today: number; // 오늘 고유 방문자
   total: number; // 날마다 센 고유 방문자의 합
 }
+
+/** 챗봇이 해석한 조건. 알림 등록 조건과 같은 모양이다. */
+export interface ChatCondition {
+  date_from: string;
+  date_to: string;
+  facilities: string[];
+  day_type: DayType;
+  time_from: string | null;
+  time_to: string | null;
+  label: string;
+}
+
+export interface ChatSlot extends Slot {
+  date: string;
+  weekday: string;
+}
+
+export interface ChatAnswer {
+  understood: boolean;
+  reply: string;
+  condition: ChatCondition | null;
+  slots: ChatSlot[]; // 앞에서부터 최대 30건
+  total: number;
+  notes: string[];
+  examples: string[];
+  source: "rule" | "llm" | null;
+}
